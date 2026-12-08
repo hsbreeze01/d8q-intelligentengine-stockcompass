@@ -81,9 +81,10 @@ def run(path, root, day, strategy):
     complete = False
     with gzip.open(path, "rb") as stream:
         for line in stream:
-            digest.update(line)
             item = json.loads(line)
             kind = item["kind"]
+            if kind != "chanlun":
+                digest.update(line)
             if complete:
                 raise ValueError("Unexpected rows after completion")
             if kind == "manifest":
@@ -100,7 +101,7 @@ def run(path, root, day, strategy):
                 row = item["row"]
                 if row["date"] <= day:
                     events[row["stock_code"]].append(row)
-            elif kind == "chanlun":
+            elif kind == "chanlun" and strategy == "chanlun":
                 row = item["row"]
                 if str(row["created_at"])[:10] == day and row["profile"] == "default":
                     history.append(row)
@@ -137,33 +138,32 @@ def run(path, root, day, strategy):
     )
 
 
-def select(root, baseline, evidence=None):
-    def read(kind, identity):
-        if len(identity) != 64 or any(c not in "0123456789abcdef" for c in identity):
-            raise ValueError("Invalid run identifier")
-        payload = (root / kind / (identity + ".json")).read_bytes()
-        if hashlib.sha256(payload).hexdigest() != identity:
-            raise ValueError("Run digest mismatch")
-        return json.loads(payload)
+def select(root, strategy, run_id):
+    """Publish candidates from exactly one immutable strategy run."""
+    if strategy not in ("chanlun", "stock2"):
+        raise ValueError("Unknown strategy")
+    if len(run_id) != 64 or any(c not in "0123456789abcdef" for c in run_id):
+        raise ValueError("Invalid run identifier")
+    payload = (root / strategy / (run_id + ".json")).read_bytes()
+    if hashlib.sha256(payload).hexdigest() != run_id:
+        raise ValueError("Run digest mismatch")
+    result = json.loads(payload)
+    if result["strategy"] != strategy or result["usage"] != "historical_research":
+        raise ValueError("Wrong strategy run")
 
-    base = read("chanlun", baseline)
-    extra = read("stock2", evidence) if evidence else None
-    if extra and (base["snapshot_id"], base["as_of"]) != (
-        extra["snapshot_id"],
-        extra["as_of"],
-    ):
-        raise ValueError("Strategy inputs do not match")
-    candidates = []
-    for row in base["confirmed_signals"]:
-        if not row["type"].startswith("buy"):
-            continue
-        detail = extra["results"].get(row["code"], {}) if extra else {}
-        include = not extra or detail.get("buy", 0) > 0
-        candidates.append(
+    if strategy == "stock2":
+        if result.get("confirmed_signals"):
+            raise ValueError("Unexpected external signals in Stock2 evidence")
+        candidates = [
+            dict(code=code, buy=row["buy"], sell=row["sell"])
+            for code, row in sorted(result["results"].items())
+            if row["status"] == "computed" and row["buy"] > 0 and row["sell"] == 0
+        ]
+    else:
+        candidates = [
             dict(
                 code=row["code"],
                 signal_id=row["id"],
-                included=include,
                 signal_type=row["type"],
                 signal_date=str(row["signal_date"]),
                 formula_version=row.get("formula_version"),
@@ -173,22 +173,31 @@ def select(root, baseline, evidence=None):
                     if row.get("base_score") is not None
                     else row["score"]
                 ),
-                stock2_buy=detail.get("buy"),
             )
+            for row in result["confirmed_signals"]
+            if row["type"].startswith("buy")
+        ]
+        candidates.sort(
+            key=lambda row: (-float(row["score"]), row["code"], row["signal_id"])
         )
-    candidates.sort(key=lambda r: (-float(r["score"]), r["code"], r["signal_id"]))
     return publish(
         root,
-        "selection",
+        f"{strategy}/selections",
         dict(
-            snapshot_id=base["snapshot_id"],
-            as_of=base["as_of"],
-            observed_at=base["observed_at"],
-            universe=base["universe"],
-            usage="historical_research",
-            chanlun_run=baseline,
-            stock2_run=evidence,
+            kind="independent_selection",
+            strategy=strategy,
+            run_id=run_id,
+            selection_version="1",
+            snapshot_id=result["snapshot_id"],
+            as_of=result["as_of"],
+            observed_at=result["observed_at"],
+            usage=result["usage"],
             candidates=candidates,
+            missing_data=[
+                code
+                for code, row in sorted(result["results"].items())
+                if row["status"] == "missing_data"
+            ],
         ),
     )
 
