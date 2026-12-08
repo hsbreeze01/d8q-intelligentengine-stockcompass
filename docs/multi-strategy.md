@@ -15,3 +15,9 @@ The daily service reads raw bars from a consistent read-only market snapshot and
 The analysis MCP reads the local daily files. The trading host reads its own copy when generating the Stock2 journal. A day without a delivered batch appears as pending. A complete data batch alone cannot enable trading.
 
 With the evening timers enabled, the trading host receives the compact summary (coverage, processing time and symbols). Full per-symbol indicator evidence stays on the analysis host. Before evaluating a batch, check its date, expected universe and missing records.
+
+## Breakout discovery
+
+Run `python -m compass.multistrategy.breakout_discovery BARS.csv.gz START END OUTPUT.csv` on a consistent daily series with at least 20 prior valid bars per symbol. The input columns are code, name, date, open, high, low, close and volume. The scanner uses Shanghai and Shenzhen A shares. Supply the complete market calendar through daily bars for the full universe. Each symbol must use consistent volume units and split-adjusted price history for its evaluation date.
+
+A discovery requires a close strictly above the high of the previous 20 valid bars, volume at least 1.5 times their mean, and a close in the top third of the daily range. Each new breakout retains its own level. Within the next three market sessions, a close below the level invalidates it. A lower-volume bar whose low is within 2% of the breakout level and whose close holds that level confirms it. A missing subsequent bar leaves confirmation undetermined. The discovery output contains observation dates and levels and has no order submission path.
