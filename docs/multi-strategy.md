@@ -7,3 +7,11 @@ From the project root, use the pipeline Python environment and set `PYTHONPATH=.
 Run `python -m compass.multistrategy.replay OUTPUT RUNS YYYY-MM-DD STRATEGY` for either chanlun or stock2. Pass the resulting digest to `python -m compass.multistrategy.select RUNS STRATEGY RUN_ID`. Each selection references one strategy run and is stored under RUNS/STRATEGY/selections. Stock2 includes computed rows with positive buy and zero sell indications. Symbol order is for display. Missing observations are listed separately.
 
 Import a batch using the corresponding logical account configuration and `selection_batch.py RUNS/STRATEGY/selections/DIGEST.json`. Each ledger retains its own frozen revisions. Historical replay imports cannot generate orders. Earlier combination artifacts are archived.
+
+## Stock2 daily preprocessing
+
+The daily service reads raw bars from a consistent read-only market snapshot and writes one compressed file per session under `/var/lib/d8q/stock2/daily`. The default universe uses the active data pipeline directory (`dic_stock.status=0`). Set `STOCK2_UNIVERSE_ARGS="--codes ..."` in `/etc/d8q-stock2-daily.env` for a bounded validation run. Expected symbols without a same-day bar, enough history, or valid prices receive an explicit status. Each computed row includes stock2's indicator evidence, advice and buy/sell counts. An incomplete batch is visible for diagnosis. The daily service has no order submission path. Its post-step copies the dated file atomically via rsync over SSH to the Stock2 logical account on the trading host.
+
+The analysis MCP reads the local daily files. The trading host reads its own copy when generating the Stock2 journal. A day without a delivered batch appears as pending. A complete data batch alone cannot enable trading.
+
+With the evening timers enabled, the trading host receives the compact summary (coverage, processing time and symbols). Full per-symbol indicator evidence stays on the analysis host. Before evaluating a batch, check its date, expected universe and missing records.

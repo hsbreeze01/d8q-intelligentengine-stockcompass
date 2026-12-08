@@ -1,0 +1,12 @@
+[Unit]
+Description=Prepare independent Stock2 indicators and selection
+After=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/d8q-stock2/compass
+Environment=PYTHONPATH=.:scripts
+Environment=TZ=Asia/Shanghai
+EnvironmentFile=-/etc/d8q-stock2-daily.env
+Nice=10
+ExecStart=/home/ecs-assist-user/d8q-intelligentengine-stockcompass/venv/bin/python -m compass.multistrategy.stock2_daily --output /var/lib/d8q/stock2/daily $STOCK2_UNIVERSE_ARGS
+ExecStartPost=/bin/sh -ec 'day=$(/bin/date +%%F); /usr/bin/rsync -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10" "/var/lib/d8q/stock2/daily/summary/$day.json.gz" root@111.228.13.110:/var/lib/d8q/accounts/stock2-001/daily/'
