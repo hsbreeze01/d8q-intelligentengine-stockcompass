@@ -66,6 +66,8 @@ def _register_blueprints(app):
     from compass.api.routes.prompts import bp as prompts_bp
     from compass.api.routes.recommendation import bp as recommendation_bp
     from compass.api.routes.sync import bp as sync_bp
+    from compass.api.routes.research_runs import bp as research_runs_bp
+    app.register_blueprint(research_runs_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(favorites_bp)
     app.register_blueprint(analysis_bp)

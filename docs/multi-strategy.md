@@ -1,0 +1,9 @@
+# Frozen strategy research
+
+StockCompass runs both research adapters. The stock2 adapter consumes supplied bars and computes the legacy TA-Lib indicators and daily rules. The Chanlun adapter recomputes structural signals. Comparison with the historical selection path uses confirmed default-profile signals captured from the scanner. The two paths have different output semantics. Research observations carry their capture time. A historical replay cannot establish the publication time of an unversioned source.
+
+From the project root, use the pipeline Python environment and set `PYTHONPATH=.:scripts`. Run `scripts/capture_research_inputs.py` on a host configured for the existing market database and redirect stdout to a gzip file. It reads a consistent snapshot. Use `--codes` for a bounded universe. Run `scripts/backfill_research_context.py START END CONTEXT` to capture benchmark bars and dated company events. Pass its coverage digest to `scripts/attach_research_context.py ARCHIVE CONTEXT DIGEST OUTPUT`. The archive and artifacts belong outside the source tree.
+
+Run `python -m compass.multistrategy.compare OUTPUT RUNS YYYY-MM-DD`. The command prints two immutable selection IDs per date. Individual strategies can be rerun with `python -m compass.multistrategy.replay OUTPUT RUNS YYYY-MM-DD stock2`. Set `COMPASS_RESEARCH_RUNS_DIR` to the artifact root to read a selected result at `/research/runs/<strategy>/<run_id>/<code>`. Capture revisions in new archives. Company events without a verifiable announcement timestamp are retrospective context.
+
+Import the selection on the simulator using the matching logical account profile and `selection_batch.py RUNS/selection/<digest>.json`. Research imports are idempotent and generate no orders. For integration evidence, retain archive and selection digests, application revisions, evaluation universe and the account IDs together.

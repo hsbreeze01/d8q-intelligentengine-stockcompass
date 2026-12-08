@@ -61,6 +61,10 @@ class TradeAnalysis(Analysis):
         startdate = date - datetime.timedelta(days=60)#获取60天的数据
         # self.logger.debug('开始日期 %s 结束日期 %s', startdate, date)
 
+        if self._cached_data is not None:
+            frame = self._cached_data
+            period = frame.loc[(frame["date"] >= startdate) & (frame["date"] <= date)]
+            return period["high"].max(), period["low"].min()
         conn = self.get_conn()
         cur = conn.cursor()
 

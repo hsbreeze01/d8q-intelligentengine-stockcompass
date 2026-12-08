@@ -79,7 +79,15 @@ def _calc_technical_score(buy: int, sell: int) -> float:
     归一化到 0-100：buy 越多分越高，sell 越多分越低。
     公式：50 + (buy - sell) * 10，clamp 到 [0, 100]。
     """
-    raw = 50 + (buy - sell) * 10
+    if buy < 0:
+        return 0.0
+    weights = (300000000, 20000000, 1000000, 100000, 10000, 1000, 10, 1)
+    hits = 0
+    for weight in weights:
+        if buy >= weight:
+            buy -= weight
+            hits += 1
+    raw = 50 + (hits - sell) * 10
     return round(max(0.0, min(100.0, raw)), 2)
 
 

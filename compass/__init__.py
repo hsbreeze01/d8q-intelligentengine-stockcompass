@@ -9,6 +9,8 @@ __version__ = "0.1.0"
 __author__ = "StockCompass Team"
 
 from compass.config import Config
-from compass.api.app import create_app
+def create_app(*args, **kwargs):
+    from compass.api.app import create_app as factory
+    return factory(*args, **kwargs)
 
 __all__ = ["create_app", "Config", "__version__"]

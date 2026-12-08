@@ -7,13 +7,12 @@ import math
 import pymysql
 import pandas as pd
 import datetime
-from buy.Config import taskConfig as config
 
 class Analysis(object):
     """
     分析函数的基类
     """
-    def __init__(self,code,user=config.getDBconnection()['user'],password=config.getDBconnection()['password']):
+    def __init__(self,code,user=None,password=None):
         self.code = code
         self.user = user
         self.password=password
@@ -26,7 +25,8 @@ class Analysis(object):
         self._cached_data = df
 
     def get_conn(self):
-        conn = pymysql.connect(host=config.getDBconnection()['host'],port=config.getDBconnection()['port'], user=self.user, passwd=self.password, database=config.getDBconnection()['database'] )
+        from buy.Config import taskConfig as config
+        conn = pymysql.connect(host=config.getDBconnection()['host'],port=config.getDBconnection()['port'], user=self.user if self.user is not None else config.getDBconnection()['user'], passwd=self.password if self.password is not None else config.getDBconnection()['password'], database=config.getDBconnection()['database'] )
         return conn
     
     def db_disconnect(self):

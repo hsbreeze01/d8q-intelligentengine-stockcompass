@@ -662,12 +662,12 @@ class DailyStockCheckTaskV2():
             return
 
         mc = DBClient()
-        date = datetime.datetime.now().strftime('%Y-%m-%d')
+        date = datetime.datetime.strptime(date.replace('-', ''), '%Y%m%d').date()
 
         try:
             # 删除当天的所有数据
-            sql_delete = f"DELETE FROM stock_events WHERE date = '{date}'"
-            mc.execute(sql_delete)
+            sql_delete = "DELETE FROM stock_events WHERE date = %s"
+            mc.execute(sql_delete, (date,))
 
             for index, row in events.iterrows():
                 sql = """

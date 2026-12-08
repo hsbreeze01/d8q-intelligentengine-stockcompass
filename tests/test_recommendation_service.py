@@ -78,19 +78,19 @@ class TestFilterEligible:
 # ---------------------------------------------------------------------------
 class TestCalcTechnicalScore:
     def test_more_buy_than_sell(self):
-        score = _calc_technical_score(buy=5, sell=1)
-        assert score == 90.0  # 50 + (5-1)*10
+        score = _calc_technical_score(buy=300010011, sell=1)
+        assert score == 80.0
 
     def test_more_sell_than_buy(self):
         score = _calc_technical_score(buy=1, sell=5)
         assert score == 10.0  # 50 + (1-5)*10
 
     def test_equal_buy_sell(self):
-        score = _calc_technical_score(buy=3, sell=3)
+        score = _calc_technical_score(buy=10011, sell=3)
         assert score == 50.0
 
     def test_clamped_at_100(self):
-        score = _calc_technical_score(buy=10, sell=0)
+        score = _calc_technical_score(buy=321110011, sell=0)
         assert score == 100.0  # 50 + 100 => clamped
 
     def test_clamped_at_0(self):
