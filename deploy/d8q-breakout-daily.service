@@ -1,0 +1,13 @@
+[Unit]
+Description=Freeze breakout discoveries and confirmed selections after the shared market load
+After=network-online.target d8q-market-session.service
+Requires=d8q-market-session.service
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/d8q-breakout/compass
+Environment=TZ=Asia/Shanghai
+Environment=PYTHONPATH=.:scripts
+EnvironmentFile=/etc/d8q-breakout-daily.env
+ExecStart=/opt/d8q-breakout/venv/bin/python -m compass.multistrategy.breakout_market /var/lib/d8q --market-sessions /var/lib/d8q/market-sessions
+ExecStartPost=/bin/sh -ec 'day=$(/bin/date +%%F); /usr/bin/setfacl -m u:ecs-assist-user:r "/var/lib/d8q/breakout/forward/$day.json"'
+ExecStartPost=/usr/bin/rsync -a --include=*.json --exclude=* /var/lib/d8q/breakout/forward/ ${BREAKOUT_INBOX}

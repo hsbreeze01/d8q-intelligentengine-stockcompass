@@ -1,0 +1,9 @@
+[Unit]
+Description=Capture shared CSI 300 bars and dated A-share trading statuses
+After=network-online.target
+[Service]
+Type=oneshot
+Environment=TZ=Asia/Shanghai
+WorkingDirectory=/opt/d8q-stock2/compass
+Environment=PYTHONPATH=.:scripts
+ExecStart=/home/ecs-assist-user/d8q-intelligentengine-stockcompass/venv/bin/python -m compass.multistrategy.market_session /var/lib/d8q/market-sessions

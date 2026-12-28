@@ -1,0 +1,7 @@
+[Unit]
+Description=Capture the strong-stock forward batch
+[Timer]
+OnCalendar=Mon..Fri *-*-* 22:15:00 Asia/Shanghai
+Persistent=false
+[Install]
+WantedBy=timers.target

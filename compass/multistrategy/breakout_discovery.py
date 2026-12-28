@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 import gzip
 from pathlib import Path
+from statistics import mean
 
 
 @dataclass(frozen=True)
@@ -19,13 +20,16 @@ class Bar:
     volume: int
 
 
-def read_bars(path):
+def read_bars(path, *, through=None):
     stocks = {}
     names = {}
+    latest_name = {}
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="utf-8-sig", newline="") as stream:
         for row in csv.DictReader(stream):
             code, day = row["code"], row["date"]
+            if through is not None and day > through:
+                continue
             if not code.startswith(("00", "30", "60", "68")):
                 continue
             prices = [Decimal(row[k]) for k in ("open", "high", "low", "close")]
@@ -43,7 +47,9 @@ def read_bars(path):
             if day in dates and dates[day] != bar:
                 raise ValueError(f"Conflicting daily bars for {code} on {day}")
             dates[day] = bar
-            names[code] = row["name"]
+            if day >= latest_name.get(code, ""):
+                latest_name[code] = day
+                names[code] = row["name"]
     return stocks, names
 
 
@@ -60,6 +66,24 @@ class Signal:
     resolution_day: str = ""
     confirm_low: str = ""
     confirm_close: str = ""
+    prior_range_20: Decimal | None = None
+    amplitude_ratio_5_to_15: Decimal | None = None
+    discovery_profile: str = ""
+
+
+def breakout_profile(previous, level):
+    """Classify the 20 completed bars before discovery, using unrounded inputs."""
+    width = level / min(bar.low for bar in previous) - 1
+    amplitudes = [(bar.high - bar.low) / bar.close for bar in previous]
+    baseline = mean(amplitudes[:15])
+    ratio = mean(amplitudes[15:]) / baseline if baseline else None
+    if width > Decimal("0.15"):
+        profile = "普通突破"
+    elif ratio is not None and ratio <= 1:
+        profile = "窄幅且波动收敛"
+    else:
+        profile = "窄幅整理"
+    return width, ratio, profile
 
 
 def scan(stocks, names, sessions, start, end):
@@ -82,6 +106,7 @@ def scan(stocks, names, sessions, start, end):
                 or 3 * (bar.close - bar.low) < 2 * (bar.high - bar.low)
             ):
                 continue
+            width, amplitude_ratio, profile = breakout_profile(previous, level)
             signal = Signal(
                 code,
                 names[code],
@@ -90,6 +115,9 @@ def scan(stocks, names, sessions, start, end):
                 bar.close,
                 Decimal(20 * bar.volume) / volume_sum,
                 (bar.close - bar.low) / (bar.high - bar.low),
+                prior_range_20=width,
+                amplitude_ratio_5_to_15=amplitude_ratio,
+                discovery_profile=profile,
             )
             j = index[bar.day]
             window = calendar[j + 1 : j + 4]
