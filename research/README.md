@@ -23,3 +23,12 @@ def close_record(code, day, exchange_sessions, rows, batch, observed):
 - 同一时点的版本、来源、窗口输入、公式与结果生成确定性摘要，顺序无关。发布方应另存快照及输入版本，禁止原地覆盖。当前库不负责持久化。
 - reason 为空代表就绪。flat_baseline 仅收敛比为空。其他失败状态无可用值。未开市、历史不足、缺失、重复、断价与无效数据均不隐式补零。前端需显示状态，不能将空值解释为风险降低。
 - 单测执行 `python -m pytest tests/d8q/test_factor_evidence.py -q`。全量门禁执行 `python -m pytest tests/d8q/ -q` 和 `ruff check .`。
+
+## 收盘批次比较接口
+
+`research.factor_report.report(codes, as_of, root, read_bars)` 使用沪深300已发布批次中的日期序列作为交易日参照。优先读取同日文件，其次使用最新文件中覆盖的日期。未指定日期时返回最近已发布日，指定日期无法覆盖时抛出 NoSession，不替换为临近日。该日期依据为市场基准记录，不是单独维护的交易所日历。
+
+- codes 为 1 至 20 个不重复的六位代码。read_bars 接收代码列表、起日和止日，负责单次只读查询。取22个交易日以覆盖相邻两日的21日窗口。
+- current、previous 提供原四项及单日、近5日、此前15日平均振幅。state 比较当期与历史基准，delta 为各值相对上一交易日的算术差。缺失值和分母为零的项目不生成变化量。
+- 当前行情表缺少每条日线的可用时间，接口只允许 reconstructed。base_snapshot_id 标识底层四项快照，comparison_id 覆盖完整计算和公式。输入修订会改变编号。本模块不落库。
+- 对外适配由 d8q-analysis-mcp 的 factor_api.py 提供。线上仅分发本目录三个 Python 文件到分析服务的独立发布目录，不依赖 Compass 的 Web 或交易调度进程。
