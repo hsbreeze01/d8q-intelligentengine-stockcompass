@@ -7,8 +7,8 @@ from compass.multistrategy.breakout_discovery import Bar, scan
 def test_discovery_boundaries_and_confirmation_use_only_available_sessions():
     days = [str(date(2026, 1, 1) + timedelta(days=i)) for i in range(25)]
 
-    def bar(i, o, h, l, c, v):
-        return Bar(days[i], D(o), D(h), D(l), D(c), v)
+    def bar(i, o, h, low, c, v):
+        return Bar(days[i], D(o), D(h), D(low), D(c), v)
 
     history = {days[i]: bar(i, 9, 10, 8, 9, 100) for i in range(20)}
     signal = bar(
